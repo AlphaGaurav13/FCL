@@ -2,6 +2,8 @@
 
 SignalBridge is an AI-assisted incident intelligence platform built on a TypeScript MERN modular monolith. It helps engineering teams investigate software incidents by normalizing and correlating application events, logs, alerts, deployments, and metrics within tenant-isolated workspaces.
 
+**Live website:** [signalbridge-web.vercel.app](https://signalbridge-web.vercel.app)
+
 For local Google OAuth, keep the browser-visible host consistent: use `localhost` for `WEB_ORIGIN`, `CORS_ORIGIN`, `API_ORIGIN`, `VITE_API_BASE_URL`, and `GOOGLE_CALLBACK_URL`. The callback should remain on the API at `http://localhost:4000/api/v1/auth/google/callback`; register that exact callback URL in Google Cloud Console and restart both API and web processes after changing `.env`.
 
 > **Core Product Invariant:** AI-generated conclusions are always presented as **evidence-backed hypotheses**, never as guaranteed facts.
