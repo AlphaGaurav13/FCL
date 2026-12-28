@@ -3,9 +3,9 @@ import mongoose from 'mongoose';
 import {
   AppError,
   ERROR_CODES,
+  EVENT_SEVERITIES,
   type CorrelationMatchReason,
   type EventRecord,
-  type EventSeverity,
   type IncidentEvidenceRecord,
   type IncidentHypothesis,
   type IncidentRecord,
@@ -23,14 +23,6 @@ import {
 
 const CORRELATION_WINDOW_MS = 15 * 60 * 1000;
 const DEPLOYMENT_LOOKBACK_MS = 30 * 60 * 1000;
-
-const SEVERITY_RANK: Readonly<Record<EventSeverity, number>> = {
-  DEBUG: 0,
-  INFO: 1,
-  WARNING: 2,
-  ERROR: 3,
-  CRITICAL: 4,
-};
 
 function toIncidentRecord(doc: IncidentDocument): IncidentRecord {
   return {
@@ -134,6 +126,13 @@ export class IncidentCorrelationService {
   }
 
   public async correlateEvent(event: EventRecord): Promise<IncidentRecord | null> {
+    return this.correlate(event, true);
+  }
+
+  private async correlate(
+    event: EventRecord,
+    retryDuplicate: boolean,
+  ): Promise<IncidentRecord | null> {
     if (!isIncidentTriggerEvent(event)) {
       return null;
     }
@@ -221,27 +220,30 @@ export class IncidentCorrelationService {
 
     if (existing !== null) {
       const linked = await this.linkEvidence(existing.incidentId, event, matchReason);
-      const nextSeverity =
-        SEVERITY_RANK[event.severity] > SEVERITY_RANK[existing.severity]
-          ? event.severity
-          : existing.severity;
-
+      // Compare against the current document, since another event may have advanced it.
       const updated = await IncidentModel.findOneAndUpdate(
         { incidentId: existing.incidentId, organizationId: orgObjectId },
-        {
-          $set: {
-            severity: nextSeverity,
-            windowStartAt:
-              occurredAt.getTime() < existing.windowStartAt.getTime()
-                ? occurredAt
-                : existing.windowStartAt,
-            windowEndAt:
-              occurredAt.getTime() > existing.windowEndAt.getTime()
-                ? occurredAt
-                : existing.windowEndAt,
+        [
+          {
+            $set: {
+              severity: {
+                $cond: [
+                  {
+                    $gt: [
+                      EVENT_SEVERITIES.indexOf(event.severity),
+                      { $indexOfArray: [EVENT_SEVERITIES, '$severity'] },
+                    ],
+                  },
+                  event.severity,
+                  '$severity',
+                ],
+              },
+              windowStartAt: { $min: ['$windowStartAt', occurredAt] },
+              windowEndAt: { $max: ['$windowEndAt', occurredAt] },
+              evidenceCount: { $add: ['$evidenceCount', linked ? 1 : 0] },
+            },
           },
-          ...(linked ? { $inc: { evidenceCount: 1 } } : {}),
-        },
+        ],
         { new: true },
       ).lean();
 
@@ -276,9 +278,15 @@ export class IncidentCorrelationService {
         hypotheses,
       });
     } catch (error: unknown) {
-      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
+      if (
+        retryDuplicate &&
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 11000
+      ) {
         // The unique tenant/fingerprint/status index closes the find/create race.
-        return this.correlateEvent(event);
+        return this.correlate(event, false);
       }
       throw error;
     }
@@ -296,7 +304,7 @@ export class IncidentCorrelationService {
 
     const finalized = await IncidentModel.findOneAndUpdate(
       { _id: created._id },
-      { $set: { evidenceCount } },
+      { $inc: { evidenceCount } },
       { new: true },
     ).lean();
 

@@ -272,6 +272,20 @@ describe('incident correlation verification', () => {
       context(orgB.orgId, 'org-b'),
     );
 
+    const now = Date.now();
+    await Promise.all(
+      [-10000, 0, 10000].map((offset) =>
+        eventsService.ingest(
+          eventPayload({
+            sourceEventId: `extra-${offset}`,
+            title: 'Same outage',
+            severity: offset === 0 ? 'critical' : 'error',
+            timestamp: new Date(now + offset).toISOString(),
+          }),
+          context(orgA.orgId, `extra-${offset}`),
+        ),
+      ),
+    );
     const incidentsA = await request(app)
       .get('/api/v1/incidents')
       .set('Authorization', `Bearer ${orgA.token}`)
@@ -281,7 +295,12 @@ describe('incident correlation verification', () => {
       .set('Authorization', `Bearer ${orgB.token}`)
       .set('X-Organization-Id', orgB.orgId);
     expect(incidentsA.body.data.incidents).toHaveLength(1);
-    expect(incidentsA.body.data.incidents[0].evidenceCount).toBe(2);
+    expect(incidentsA.body.data.incidents[0]).toMatchObject({
+      evidenceCount: 5,
+      severity: 'CRITICAL',
+      windowStartAt: new Date(now - 10000).toISOString(),
+      windowEndAt: new Date(now + 10000).toISOString(),
+    });
     expect(incidentsB.body.data.incidents).toHaveLength(1);
 
     await request(app)

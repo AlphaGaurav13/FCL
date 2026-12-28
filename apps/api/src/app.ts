@@ -12,7 +12,7 @@ import type { AuthConfig, AuthServiceOptions, GoogleOAuthProvider } from './modu
 import type { EventIngestionService } from './modules/events/index.js';
 import type { IntegrationsServiceConfig } from './modules/integrations/index.js';
 import type { EventsRouterConfig } from './routes/events.js';
-import { createHealthRouter } from './routes/health.js';
+import { createHealthRouter, createLivenessHandler } from './routes/health.js';
 import { createApiV1Router } from './routes/index.js';
 
 export const API_SERVICE_NAME = 'signalbridge-api';
@@ -100,6 +100,7 @@ export function createApp(options: CreateAppOptions): Express {
 
   const authConfig = options.authConfig ?? getDefaultNonProductionAuthConfig(options.nodeEnv);
 
+  app.get('/', createLivenessHandler(healthOptions));
   app.use('/health', createHealthRouter(healthOptions));
   app.use(
     '/api/v1',

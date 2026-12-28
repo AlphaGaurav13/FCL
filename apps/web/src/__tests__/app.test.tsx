@@ -23,6 +23,27 @@ describe('App auth routing and protected shell', () => {
     vi.restoreAllMocks();
   });
 
+  it.each(['/login', '/register'])('waits for the initial session check on %s', async (path) => {
+    window.history.pushState({}, '', path);
+    let finish!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      finish = resolve;
+    });
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) =>
+      typeof input === 'string' && input.endsWith('/auth/providers')
+        ? Promise.resolve(jsonResponse({ success: true, data: { googleEnabled: true } }))
+        : pending,
+    );
+    render(<App />);
+    expect(screen.getByRole('button', { name: /checking session/i })).toBeDisabled();
+    finish(jsonResponse({ success: false }, 401));
+    expect(
+      await screen.findByRole('button', {
+        name: path === '/login' ? /^sign in$/i : /create account/i,
+      }),
+    ).toBeEnabled();
+  });
+
   it('redirects unauthenticated users from protected routes to /login', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;

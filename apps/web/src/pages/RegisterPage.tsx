@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/context/AuthContext';
 
 export function RegisterPage() {
-  const { register } = useAuth();
+  const { register, isLoading } = useAuth();
   const navigate = useNavigate();
 
   const [name, setName] = useState('');
@@ -20,6 +20,7 @@ export function RegisterPage() {
 
   const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isLoading || submitting) return;
     setError(null);
 
     const parsed = registerRequestSchema.safeParse({ name, email, password });
@@ -98,8 +99,8 @@ export function RegisterPage() {
           />
         </div>
 
-        <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? 'Creating account…' : 'Create account'}
+        <Button type="submit" className="w-full" disabled={submitting || isLoading}>
+          {submitting ? 'Creating account…' : isLoading ? 'Checking session…' : 'Create account'}
         </Button>
 
         <p className="text-center text-sm text-muted-foreground">

@@ -562,11 +562,41 @@ export class ApiClient {
     }
 
     const fetchFn = this.fetchImpl ?? globalThis.fetch;
-    const response = await fetchFn(url, {
-      ...init,
-      credentials: 'include',
-      headers,
-    });
+    // A sleeping API may miss the first read. Never replay a write or a token rotation.
+    const startupRead = path === '/auth/csrf' || path === '/auth/providers' || path === '/auth/me';
+    const send = async (retry: boolean): Promise<Response> => {
+      let response: Response;
+      try {
+        response = await fetchFn(url, {
+          ...init,
+          ...(path.startsWith('/auth/') && !init.signal && typeof AbortSignal.timeout === 'function'
+            ? { signal: AbortSignal.timeout(45000) }
+            : {}),
+          credentials: 'include',
+          headers,
+        });
+      } catch (error) {
+        if (
+          init.signal?.aborted ||
+          !(error instanceof TypeError || (error instanceof Error && error.name === 'TimeoutError'))
+        )
+          throw error;
+        if (retry) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          return send(false);
+        }
+        throw new AppError({
+          code: ERROR_CODES.SERVICE_UNAVAILABLE,
+          message: 'Could not reach SignalBridge. Check your connection and try again in a moment.',
+        });
+      }
+      if (retry && [502, 503, 504].includes(response.status)) {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        return send(false);
+      }
+      return response;
+    };
+    const response = await send(startupRead && !init.signal && (init.method ?? 'GET') === 'GET');
 
     const json: unknown = await response.json().catch(() => null);
 
@@ -578,6 +608,13 @@ export class ApiClient {
           message: parsedError.data.error.message,
           statusCode: response.status,
           details: parsedError.data.error.details,
+        });
+      }
+      if ([502, 503, 504].includes(response.status)) {
+        throw new AppError({
+          code: ERROR_CODES.SERVICE_UNAVAILABLE,
+          message: 'SignalBridge is temporarily unavailable. Please try again in a moment.',
+          statusCode: response.status,
         });
       }
       throw new AppError({

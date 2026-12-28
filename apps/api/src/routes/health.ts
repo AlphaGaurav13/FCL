@@ -1,4 +1,4 @@
-import { Router, type Response } from 'express';
+import { Router, type RequestHandler, type Response } from 'express';
 import {
   buildSuccessResponse,
   type DependencyStatus,
@@ -30,13 +30,16 @@ function buildBasePayload(options: HealthRouterOptions): HealthPayload {
   };
 }
 
-export function createHealthRouter(options: HealthRouterOptions): Router {
-  const router = Router();
-
-  router.get('/live', (_req, res) => {
+export function createLivenessHandler(options: HealthRouterOptions): RequestHandler {
+  return (_req, res) => {
     const payload = buildBasePayload(options);
     res.status(200).json(buildSuccessResponse(payload, { requestId: getRequestId(res) }));
-  });
+  };
+}
+
+export function createHealthRouter(options: HealthRouterOptions): Router {
+  const router = Router();
+  router.get('/live', createLivenessHandler(options));
 
   router.get('/ready', (_req, res) => {
     const mongodb = options.getMongoStatus();

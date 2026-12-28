@@ -6,14 +6,14 @@ import { createApp } from '../src/app.js';
 const healthEnvelopeSchema = createApiSuccessSchema(healthPayloadSchema);
 
 describe('API health endpoints', () => {
-  it('returns 200 and echoes x-request-id for /health/live', async () => {
+  it.each(['/', '/health/live'])('returns 200 and echoes x-request-id for %s', async (path) => {
     const app = createApp({
       nodeEnv: 'test',
       corsOrigins: ['http://localhost:5173'],
       getMongoStatus: () => 'disconnected',
     });
 
-    const response = await request(app).get('/health/live').set('x-request-id', 'trace-abc');
+    const response = await request(app).get(path).set('x-request-id', 'trace-abc');
 
     expect(response.status).toBe(200);
     expect(response.headers['x-request-id']).toBe('trace-abc');

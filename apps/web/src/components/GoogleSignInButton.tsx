@@ -3,7 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { apiClient } from '@/lib/api-client';
 
-export function GoogleSignInButton({ onError }: { onError: (message: string) => void }) {
+export function GoogleSignInButton({
+  onError,
+  disabled,
+}: {
+  onError: (message: string) => void;
+  disabled: boolean;
+}) {
   const [redirecting, setRedirecting] = useState(false);
 
   const providersQuery = useQuery({
@@ -13,13 +19,14 @@ export function GoogleSignInButton({ onError }: { onError: (message: string) => 
     retry: false,
   });
 
-  const googleEnabled = providersQuery.data?.googleEnabled ?? false;
-
-  const handleGoogleSignIn = () => {
-    if (!googleEnabled) {
-      onError(
-        'Google Sign-In is not configured on the backend. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_CALLBACK_URL.',
-      );
+  const handleGoogleSignIn = async () => {
+    const result = providersQuery.isError ? await providersQuery.refetch() : providersQuery;
+    if (result.isError) {
+      onError('Could not reach the sign-in service. Please try again in a moment.');
+      return;
+    }
+    if (!result.data?.googleEnabled) {
+      onError('Google sign-in is unavailable. Please use email and password.');
       return;
     }
     setRedirecting(true);
@@ -31,8 +38,8 @@ export function GoogleSignInButton({ onError }: { onError: (message: string) => 
       type="button"
       variant="outline"
       className="w-full"
-      onClick={handleGoogleSignIn}
-      disabled={redirecting || providersQuery.isLoading}
+      onClick={() => void handleGoogleSignIn()}
+      disabled={disabled || redirecting || providersQuery.isFetching}
     >
       <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
         <path

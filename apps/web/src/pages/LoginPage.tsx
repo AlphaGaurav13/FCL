@@ -10,7 +10,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/context/AuthContext';
 
 export function LoginPage() {
-  const { login } = useAuth();
+  const { login, isLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
@@ -23,6 +23,7 @@ export function LoginPage() {
 
   const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isLoading || submitting) return;
     setError(null);
 
     const parsed = loginRequestSchema.safeParse({ email, password });
@@ -94,8 +95,8 @@ export function LoginPage() {
           />
         </div>
 
-        <Button type="submit" className="w-full" disabled={submitting}>
-          {submitting ? 'Signing in…' : 'Sign in'}
+        <Button type="submit" className="w-full" disabled={submitting || isLoading}>
+          {submitting ? 'Signing in…' : isLoading ? 'Checking session…' : 'Sign in'}
         </Button>
 
         <div className="relative my-2 flex items-center justify-center">
@@ -104,7 +105,7 @@ export function LoginPage() {
           <span className="w-full border-t" />
         </div>
 
-        <GoogleSignInButton onError={setError} />
+        <GoogleSignInButton onError={setError} disabled={submitting || isLoading} />
 
         <p className="text-center text-sm text-muted-foreground">
           New to SignalBridge?{' '}
