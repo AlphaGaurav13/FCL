@@ -1,0 +1,30 @@
+# Git & OS
+.git
+.gitignore
+.DS_Store
+Thumbs.db
+
+# Dependencies & caches
+node_modules
+**/node_modules
+.pnpm-store
+.cache
+tmp
+
+# Build & test outputs
+dist
+**/dist
+build
+coverage
+*.tsbuildinfo
+
+# Environment & secrets — NEVER copy into container images
+.env
+.env.*
+!.env.example
+
+# Docs & local editor config
+docs
+.vscode
+.idea
+*.log

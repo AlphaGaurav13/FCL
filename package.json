@@ -1,0 +1,41 @@
+{
+  "name": "signalbridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SignalBridge — AI-assisted incident intelligence platform (modular monolith monorepo)",
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm --parallel --filter @signalbridge/api --filter @signalbridge/web dev",
+    "dev:api": "pnpm --filter @signalbridge/api dev",
+    "dev:web": "pnpm --filter @signalbridge/web dev",
+    "dev:worker": "pnpm --filter @signalbridge/worker dev",
+    "typecheck": "pnpm --filter @signalbridge/shared build && pnpm -r typecheck",
+    "lint": "pnpm --filter @signalbridge/shared build && eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm --filter @signalbridge/shared build && pnpm -r test",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "infra:status": "docker compose ps",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "eslint": "^9.22.0",
+    "eslint-config-prettier": "^10.1.1",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1"
+  }
+}
